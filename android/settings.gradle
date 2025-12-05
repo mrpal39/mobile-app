@@ -1,0 +1,15 @@
+pluginManagement {
+    includeBuild("../node_modules/@react-native/gradle-plugin")
+}
+
+plugins {
+    id("com.facebook.react.settings")
+}
+
+apply(from: file("../node_modules/@react-native-community/cli-platform-android/native_modules.gradle"))
+applyNativeModulesSettingsGradle(settings)
+
+rootProject.name = "ShiftSphere"
+
+include(":app")
+includeBuild("../node_modules/@react-native/gradle-plugin")
