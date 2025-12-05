@@ -1,0 +1,28 @@
+// Gradle init script to set PATH for Node.js
+// This ensures Gradle can find node when executing React Native scripts
+
+def nodePath = "/opt/homebrew/bin"
+def homebrewIntelPath = "/usr/local/bin"
+
+// Check which node path exists
+def nodeBinary = null
+if (new File("${nodePath}/node").exists()) {
+    nodeBinary = "${nodePath}/node"
+} else if (new File("${homebrewIntelPath}/node").exists()) {
+    nodeBinary = "${homebrewIntelPath}/node"
+}
+
+if (nodeBinary != null) {
+    def currentPath = System.getenv("PATH") ?: ""
+    def updatedPath = currentPath ? "${currentPath}:${new File(nodeBinary).parent}" : new File(nodeBinary).parent
+    
+    // Set PATH for all Gradle processes
+    System.setProperty("PATH", updatedPath)
+    
+    // Also update the environment for exec operations
+    def env = System.getenv()
+    if (env instanceof java.util.Map) {
+        (env as java.util.Map<String, String>).put("PATH", updatedPath)
+    }
+}
+?

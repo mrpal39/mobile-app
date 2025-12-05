@@ -6,7 +6,38 @@ plugins {
     id("com.facebook.react.settings")
 }
 
-apply(from: file("../node_modules/@react-native-community/cli-platform-android/native_modules.gradle"))
+def nodeModules = file("../node_modules")
+def nativeModulesScript = file("${nodeModules}/@react-native-community/cli-platform-android/native_modules.gradle")
+
+if (nativeModulesScript.exists()) {
+    def nodeBinary = "node"
+    // Check for Homebrew node on Apple Silicon
+    if (file("/opt/homebrew/bin/node").exists()) {
+        nodeBinary = "/opt/homebrew/bin/node"
+    }
+    // Check for Homebrew node on Intel Mac
+    else if (file("/usr/local/bin/node").exists()) {
+        nodeBinary = "/usr/local/bin/node"
+    }
+    
+    // Patch the script to use the absolute path to node
+    def content = nativeModulesScript.text
+    // Replace "node" command with absolute path in various contexts
+    content = content.replaceAll(/"node"/, "\"${nodeBinary}\"")
+    content = content.replaceAll(/'node'/, "'${nodeBinary}'")
+    content = content.replaceAll(/\["node"\]/, "[\"${nodeBinary}\"]")
+    content = content.replaceAll(/\[ 'node' \]/, "['${nodeBinary}']")
+    // Replace exec calls with node
+    content = content.replaceAll(/exec\(\["node"/, "exec([\"${nodeBinary}\"")
+    content = content.replaceAll(/exec\(\[ 'node'/, "exec(['${nodeBinary}")
+    
+    def patchedScript = file("${rootDir}/native_modules_patched.gradle")
+    patchedScript.write(content)
+    apply(from: patchedScript)
+} else {
+    apply(from: file("../node_modules/@react-native-community/cli-platform-android/native_modules.gradle"))
+}
+
 applyNativeModulesSettingsGradle(settings)
 
 rootProject.name = "ShiftSphere"

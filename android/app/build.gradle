@@ -2,6 +2,31 @@ apply plugin: "com.android.application"
 apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
 
+def nodeModules = file("../../node_modules")
+def nativeModulesScript = file("${nodeModules}/@react-native-community/cli-platform-android/native_modules.gradle")
+
+if (nativeModulesScript.exists()) {
+    def nodeBinary = "node"
+    // Check for Homebrew node on Apple Silicon
+    if (file("/opt/homebrew/bin/node").exists()) {
+        nodeBinary = "/opt/homebrew/bin/node"
+    }
+
+    // Patch the script to use the absolute path to node
+    def content = nativeModulesScript.text
+    // Replace "node" command with absolute path
+    content = content.replaceAll('"node"', "\"${nodeBinary}\"")
+    content = content.replaceAll("'node'", "'${nodeBinary}'")
+
+    def patchedScript = file("${project.buildDir}/tmp/native_modules_patched.gradle")
+    patchedScript.parentFile.mkdirs()
+    patchedScript.write(content)
+    apply from: patchedScript
+} else {
+    apply from: file("../../node_modules/@react-native-community/cli-platform-android/native_modules.gradle")
+}
+applyNativeModulesAppBuildGradle(project)
+
 /**
  * This is the configuration block to customize your React Native Android app.
  * By default you don't need to apply any configuration, just uncomment the lines you need.
@@ -49,9 +74,6 @@ react {
     //
     //   The list of flags to pass to the Hermes compiler. By default is "-O", "-output-source-map"
     // hermesFlags = ["-O", "-output-source-map"]
-
-    /* Autolinking */
-    autolinkLibrariesWithApp()
 }
 
 /**
