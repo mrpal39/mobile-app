@@ -34,34 +34,31 @@ const queryClient = new QueryClient({
 
 const AppContent: React.FC = () => {
   const [isReady, setIsReady] = useState(false);
-  
+
   // Access stores - these hooks must be called unconditionally
   // If stores aren't ready, they'll return default values
   const { isAuthenticated, _hasHydrated: authHydrated } = useAuthStore();
   const { currentTenant, _hasHydrated: tenantHydrated } = useTenantStore();
 
-  // Initialize app - wait for stores to hydrate
-  // In bridgeless mode, if the component mounts, the bridge is ready
+  // Initialize app - simplified hydration logic
+  // In New Architecture, stores should hydrate quickly
   useEffect(() => {
     console.log('[AppContent] Checking hydration state:', {
       authHydrated,
       tenantHydrated,
     });
 
-    // Wait for both stores to hydrate
+    // If stores are already hydrated, proceed immediately
     if (authHydrated && tenantHydrated) {
-      console.log('[AppContent] Stores hydrated, proceeding');
-      // Small delay to ensure everything is ready
-      const timer = setTimeout(() => {
-        console.log('[AppContent] Setting isReady to true');
-        setIsReady(true);
-      }, 100);
-      return () => clearTimeout(timer);
+      console.log('[AppContent] Stores hydrated, proceeding immediately');
+      setIsReady(true);
+      return;
     }
 
-    // Safety timeout: proceed after 1 second even if stores haven't hydrated (reduced from 2s)
+    // Safety timeout: proceed after 500ms even if stores haven't hydrated
+    // This prevents white screen if hydration is slow
     const timeout = setTimeout(() => {
-      console.warn('[AppContent] Hydration timeout, proceeding anyway');
+      console.warn('[AppContent] Hydration timeout (500ms), proceeding anyway');
       // Force hydration if not already set
       const authState = useAuthStore.getState();
       const tenantState = useTenantStore.getState();
@@ -73,14 +70,28 @@ const AppContent: React.FC = () => {
         console.log('[AppContent] Forcing tenant store hydration');
         tenantState.setHasHydrated(true);
       }
-      console.log('[AppContent] Setting isReady to true after timeout');
       setIsReady(true);
-    }, 1000); // Reduced timeout to 1 second
+    }, 500); // Reduced to 500ms for faster startup
+
+    // Also listen for hydration completion
+    const checkHydration = () => {
+      const authState = useAuthStore.getState();
+      const tenantState = useTenantStore.getState();
+      if (authState._hasHydrated && tenantState._hasHydrated && !isReady) {
+        console.log('[AppContent] Stores hydrated, proceeding');
+        clearTimeout(timeout);
+        setIsReady(true);
+      }
+    };
+
+    // Check every 100ms for hydration
+    const interval = setInterval(checkHydration, 100);
 
     return () => {
       clearTimeout(timeout);
+      clearInterval(interval);
     };
-  }, [authHydrated, tenantHydrated]);
+  }, [authHydrated, tenantHydrated, isReady]);
 
   // Connect WebSocket when authenticated and tenant is available
   useEffect(() => {
@@ -110,6 +121,7 @@ const AppContent: React.FC = () => {
     };
   }, [isAuthenticated, currentTenant, isReady]);
 
+  // Show loading screen only briefly during initial hydration
   if (!isReady) {
     console.log('[AppContent] Not ready yet, showing loading screen. State:', {
       authHydrated,
@@ -120,63 +132,31 @@ const AppContent: React.FC = () => {
   }
 
   console.log('[AppContent] All ready! Rendering AttendanceNavigation');
-  try {
-    return <AttendanceNavigation />;
-  } catch (error) {
-    console.error('[AppContent] Error rendering AttendanceNavigation:', error);
-    // Return a simple error view instead of crashing
-    return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20 }}>
-        <Text style={{ color: 'red', textAlign: 'center' }}>
-          Error loading app. Check console for details.
-        </Text>
-      </View>
-    );
-  }
+  // Always render AttendanceNavigation - it has its own loading logic
+  return <AttendanceNavigation />;
 };
 
-const AppWithProviders: React.FC<{ safeAreaReady: boolean }> = ({ safeAreaReady }) => {
-  const content = (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <TenantProvider>
-          <WebSocketProvider>
-            <AppContent />
-          </WebSocketProvider>
-        </TenantProvider>
-      </AuthProvider>
-    </QueryClientProvider>
+const AppWithProviders: React.FC = () => {
+  return (
+    <SafeAreaProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <TenantProvider>
+            <WebSocketProvider>
+              <AppContent />
+            </WebSocketProvider>
+          </TenantProvider>
+        </AuthProvider>
+      </QueryClientProvider>
+    </SafeAreaProvider>
   );
-
-  // Only wrap with SafeAreaProvider after a short delay
-  // This prevents "native module before CatalystInstance" errors
-  if (safeAreaReady) {
-    return <SafeAreaProvider>{content}</SafeAreaProvider>;
-  }
-
-  return content;
 };
 
 export const App: React.FC = () => {
-  const [safeAreaReady, setSafeAreaReady] = React.useState(false);
-
-  React.useEffect(() => {
-    // Delay SafeAreaProvider initialization to avoid native module errors
-    // In bridgeless mode, we need a short delay for the bridge to initialize
-    const safeAreaTimer = setTimeout(() => {
-      console.log('[App] SafeAreaProvider ready');
-      setSafeAreaReady(true);
-    }, 300); // Reduced delay - bridgeless mode is faster
-
-    return () => {
-      clearTimeout(safeAreaTimer);
-    };
-  }, []);
-
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ErrorBoundary>
-        <AppWithProviders safeAreaReady={safeAreaReady} />
+        <AppWithProviders />
       </ErrorBoundary>
     </GestureHandlerRootView>
   );

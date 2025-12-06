@@ -449,10 +449,13 @@ export const AttendanceNavigation: React.FC = () => {
   const [navigationReady, setNavigationReady] = useState(false);
 
   // Wait for stores to be hydrated
+  // Use shorter timeout since App.tsx already handles initial hydration
   const storesReady = authHydrated && tenantHydrated;
 
-  // Safety timeout: if stores don't hydrate within 3 seconds, proceed anyway
+  // Safety timeout: if stores don't hydrate within 1 second, proceed anyway
   useEffect(() => {
+    if (storesReady) return; // Already ready, no need for timeout
+    
     const timeout = setTimeout(() => {
       if (!authHydrated) {
         console.warn('[AttendanceNavigation] Auth store hydration timeout, proceeding anyway');
@@ -462,10 +465,10 @@ export const AttendanceNavigation: React.FC = () => {
         console.warn('[AttendanceNavigation] Tenant store hydration timeout, proceeding anyway');
         useTenantStore.getState().setHasHydrated(true);
       }
-    }, 3000);
+    }, 1000); // Reduced from 3 seconds
 
     return () => clearTimeout(timeout);
-  }, [authHydrated, tenantHydrated]);
+  }, [authHydrated, tenantHydrated, storesReady]);
 
   // Initialize navigation state
   useEffect(() => {
@@ -475,9 +478,10 @@ export const AttendanceNavigation: React.FC = () => {
 
     let isMounted = true;
 
-    // Safety timeout: force initialization to complete after 5 seconds
+    // Safety timeout: force initialization to complete after 3 seconds
     const safetyTimeout = setTimeout(() => {
       if (isMounted) {
+        console.warn('[AttendanceNavigation] Initialization timeout, proceeding anyway');
         setAuthChecked(true);
         setIsInitializing(false);
         if (showOnboarding === null) {
@@ -488,9 +492,9 @@ export const AttendanceNavigation: React.FC = () => {
           if (isMounted) {
             setNavigationReady(true);
           }
-        }, 300);
+        }, 200); // Reduced delay
       }
-    }, 5000);
+    }, 3000); // Reduced from 5 seconds
 
     const initialize = async () => {
       try {
@@ -545,21 +549,19 @@ export const AttendanceNavigation: React.FC = () => {
         clearTimeout(safetyTimeout);
         setAuthChecked(true);
 
-        // Longer delay to ensure React Native bridge/CatalystInstance is fully ready
-        // This fixes the "Trying to call native module before CatalystInstance has been set!" error
-        // Critical for bridgeless mode (New Architecture)
+        // Short delay to ensure React Native bridge is ready
+        // Reduced delays for faster startup
         setTimeout(() => {
           if (isMounted) {
             setIsInitializing(false);
-            // Additional delay before allowing NavigationContainer to render
-            // This ensures native modules are fully initialized
+            // Minimal delay before allowing NavigationContainer to render
             setTimeout(() => {
               if (isMounted) {
                 setNavigationReady(true);
               }
-            }, 300); // Additional 300ms delay for NavigationContainer
+            }, 100); // Reduced from 300ms
           }
-        }, 300);
+        }, 100); // Reduced from 300ms
       } catch (error) {
         console.error('[AttendanceNavigation] Initialization error:', error);
         clearTimeout(safetyTimeout);

@@ -18,17 +18,19 @@
         android:launchMode="singleTask"
         android:windowSoftInputMode="adjustResize"
         android:exported="true">
+        <!-- Main launcher intent -->
         <intent-filter>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
+        </intent-filter>
+        <!-- Deep linking intent (if needed) -->
+        <intent-filter>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
             <category android:name="android.intent.category.BROWSABLE" />
-            <data android:scheme="https" />
-            <data android:scheme="http" />
-            <data android:host="*" />
-            <data android:path="*" />
-            
-
-          </intent-filter>
+            <data android:scheme="https" android:host="*" />
+            <data android:scheme="http" android:host="*" />
+        </intent-filter>
       </activity>
     </application>
 </manifest>
