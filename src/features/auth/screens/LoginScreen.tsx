@@ -64,49 +64,49 @@ export const LoginScreen: React.FC = () => {
         <Text style={styles.title}>Attendance App</Text>
         <Text style={styles.subtitle}>Sign in to continue</Text>
 
-      <TextInput
-        style={styles.input}
-        placeholder="Username or Email"
-        value={username}
-        onChangeText={setUsername}
-        autoCapitalize="none"
-        autoCorrect={false}
-        keyboardType="email-address"
-      />
+        <TextInput
+          style={styles.input}
+          placeholder="Username or Email"
+          value={username}
+          onChangeText={setUsername}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="email-address"
+        />
 
-      <TextInput
-        style={styles.input}
-        placeholder="Password"
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-        autoCapitalize="none"
-        autoCorrect={false}
-      />
+        <TextInput
+          style={styles.input}
+          placeholder="Password"
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+          autoCapitalize="none"
+          autoCorrect={false}
+        />
 
-      {error && <Text style={styles.error}>{error}</Text>}
+        {error && <Text style={styles.error}>{error}</Text>}
 
-      <TouchableOpacity
-        style={[styles.button, isLoading && styles.buttonDisabled]}
-        onPress={handleLogin}
-        disabled={isLoading}
-      >
-        <Text style={styles.buttonText}>{isLoading ? 'Logging in...' : 'Login'}</Text>
-      </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.button, isLoading && styles.buttonDisabled]}
+          onPress={handleLogin}
+          disabled={isLoading}
+        >
+          <Text style={styles.buttonText}>{isLoading ? 'Logging in...' : 'Login'}</Text>
+        </TouchableOpacity>
 
-      <TouchableOpacity
-        style={styles.biometricButton}
-        onPress={handleBiometricLogin}
-      >
-        <Text style={styles.biometricButtonText}>Use Biometric</Text>
-      </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.biometricButton}
+          onPress={handleBiometricLogin}
+        >
+          <Text style={styles.biometricButtonText}>Use Biometric</Text>
+        </TouchableOpacity>
 
-      <TouchableOpacity
-        style={styles.forgotButton}
-        onPress={() => navigation.navigate('ForgotPassword' as never)}
-      >
-        <Text style={styles.forgotButtonText}>Forgot Password?</Text>
-      </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.forgotButton}
+          onPress={() => navigation.navigate('ForgotPassword' as never)}
+        >
+          <Text style={styles.forgotButtonText}>Forgot Password?</Text>
+        </TouchableOpacity>
       </View>
     </SafeAreaViewWrapper>
   );

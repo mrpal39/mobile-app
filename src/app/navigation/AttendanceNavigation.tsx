@@ -5,11 +5,12 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import { InteractionManager } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createDrawerNavigator } from '@react-navigation/drawer';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useAuthStore } from '../../store/authStore';
 import { useTenantStore } from '../../store/tenantStore';
 import { LoadingScreen } from '../../shared/components/LoadingScreen';
@@ -443,185 +444,77 @@ const AuthNavigator: React.FC = () => {
 export const AttendanceNavigation: React.FC = () => {
   const { isAuthenticated, checkAuth, _hasHydrated: authHydrated } = useAuthStore();
   const { loadTenant, _hasHydrated: tenantHydrated } = useTenantStore();
-  const [isInitializing, setIsInitializing] = useState(true);
-  const [authChecked, setAuthChecked] = useState(false);
+
+  const [loading, setLoading] = useState(true);
   const [showOnboarding, setShowOnboarding] = useState<boolean | null>(null);
-  const [navigationReady, setNavigationReady] = useState(false);
+  const [navigationMountReady, setNavigationMountReady] = useState(false);
 
-  // Wait for stores to be hydrated
-  // Use shorter timeout since App.tsx already handles initial hydration
-  const storesReady = authHydrated && tenantHydrated;
-
-  // Safety timeout: if stores don't hydrate within 1 second, proceed anyway
   useEffect(() => {
-    if (storesReady) return; // Already ready, no need for timeout
-    
-    const timeout = setTimeout(() => {
-      if (!authHydrated) {
-        console.warn('[AttendanceNavigation] Auth store hydration timeout, proceeding anyway');
-        useAuthStore.getState().setHasHydrated(true);
-      }
-      if (!tenantHydrated) {
-        console.warn('[AttendanceNavigation] Tenant store hydration timeout, proceeding anyway');
-        useTenantStore.getState().setHasHydrated(true);
-      }
-    }, 1000); // Reduced from 3 seconds
-
-    return () => clearTimeout(timeout);
-  }, [authHydrated, tenantHydrated, storesReady]);
-
-  // Initialize navigation state
-  useEffect(() => {
-    if (!storesReady) {
+    if (!authHydrated || !tenantHydrated) {
       return;
     }
 
-    let isMounted = true;
-
-    // Safety timeout: force initialization to complete after 3 seconds
-    const safetyTimeout = setTimeout(() => {
-      if (isMounted) {
-        console.warn('[AttendanceNavigation] Initialization timeout, proceeding anyway');
-        setAuthChecked(true);
-        setIsInitializing(false);
-        if (showOnboarding === null) {
-          setShowOnboarding(false);
-        }
-        // Set navigation ready after safety timeout as well
-        setTimeout(() => {
-          if (isMounted) {
-            setNavigationReady(true);
-          }
-        }, 200); // Reduced delay
-      }
-    }, 3000); // Reduced from 5 seconds
+    let mounted = true;
 
     const initialize = async () => {
       try {
-        // Check onboarding status first
-        let onboardingCompleted = false;
-        try {
-          const onboardingPromise = hasCompletedOnboarding();
-          const timeoutPromise = new Promise<boolean>((resolve) => {
-            setTimeout(() => resolve(false), 2000);
-          });
-          onboardingCompleted = await Promise.race([onboardingPromise, timeoutPromise]);
-        } catch (onboardingError) {
-          console.error('[AttendanceNavigation] Error checking onboarding status:', onboardingError);
-          onboardingCompleted = false;
+        const onboardingCompleted = await hasCompletedOnboarding();
+        if (!mounted) return;
+        setShowOnboarding(!onboardingCompleted);
+
+        await checkAuth();
+        if (!mounted) return;
+
+        const authed = useAuthStore.getState().isAuthenticated;
+        if (authed) {
+          await loadTenant();
+          if (!mounted) return;
         }
-
-        if (!isMounted) return;
-
-        const shouldShowOnboarding = !onboardingCompleted;
-        setShowOnboarding(shouldShowOnboarding);
-
-        // Check authentication status
-        let authenticated = false;
-        try {
-          const authPromise = checkAuth();
-          const timeoutPromise = new Promise<boolean>((resolve) => {
-            setTimeout(() => resolve(false), 3000);
-          });
-          authenticated = await Promise.race([authPromise, timeoutPromise]);
-        } catch (authError) {
-          console.error('[AttendanceNavigation] Auth check error:', authError);
-          authenticated = false;
-        }
-
-        if (!isMounted) return;
-
-        // Load tenant if authenticated
-        if (authenticated) {
-          try {
-            const tenantPromise = loadTenant();
-            const timeoutPromise = new Promise<void>((resolve) => {
-              setTimeout(() => resolve(), 2000);
-            });
-            await Promise.race([tenantPromise, timeoutPromise]);
-          } catch (error) {
-            console.error('[AttendanceNavigation] Failed to load tenant:', error);
-          }
-        }
-
-        if (!isMounted) return;
-
-        clearTimeout(safetyTimeout);
-        setAuthChecked(true);
-
-        // Short delay to ensure React Native bridge is ready
-        // Reduced delays for faster startup
-        setTimeout(() => {
-          if (isMounted) {
-            setIsInitializing(false);
-            // Minimal delay before allowing NavigationContainer to render
-            setTimeout(() => {
-              if (isMounted) {
-                setNavigationReady(true);
-              }
-            }, 100); // Reduced from 300ms
-          }
-        }, 100); // Reduced from 300ms
       } catch (error) {
-        console.error('[AttendanceNavigation] Initialization error:', error);
-        clearTimeout(safetyTimeout);
-        if (isMounted) {
-          setShowOnboarding(false);
-          setAuthChecked(true);
-          setIsInitializing(false);
-          // Set navigation ready after error as well, with delay
-          setTimeout(() => {
-            if (isMounted) {
-              setNavigationReady(true);
-            }
-          }, 300);
+        if (__DEV__) {
+          console.warn('[AttendanceNavigation] init error:', error);
         }
+      } finally {
+        if (!mounted) return;
+        setLoading(false);
+        InteractionManager.runAfterInteractions(() => {
+          requestAnimationFrame(() => {
+            if (mounted) {
+              setNavigationMountReady(true);
+            }
+          });
+        });
       }
     };
 
     initialize();
 
     return () => {
-      isMounted = false;
-      clearTimeout(safetyTimeout);
+      mounted = false;
     };
-  }, [storesReady, checkAuth, loadTenant]);
+  }, [authHydrated, tenantHydrated, checkAuth, loadTenant]);
 
-  // Show loading screen during initialization
-  if (!storesReady || isInitializing || !authChecked || showOnboarding === null || !navigationReady) {
+  const shouldShowLoader = loading || showOnboarding === null || !navigationMountReady;
+  if (shouldShowLoader) {
     return <LoadingScreen />;
   }
 
-  // Show onboarding screen if needed
   if (showOnboarding) {
     return <OnboardingScreen onComplete={() => setShowOnboarding(false)} />;
   }
 
-  // Main navigation with conditional rendering
-  // Only render NavigationContainer after bridge is fully ready
   return (
-    <NavigationContainer
-      onReady={() => {
-        console.log('[AttendanceNavigation] Navigation container ready');
-      }}
-      onStateChange={(state) => {
-        const currentRoute = state?.routes?.[state?.index || 0];
-        console.log('[AttendanceNavigation] Navigation state changed:', {
-          routeName: currentRoute?.name,
-          index: state?.index,
-        });
-      }}
-    >
-      <RootStack.Navigator screenOptions={{ headerShown: false }}>
-        {!isAuthenticated ? (
-          // Auth flow
-          <RootStack.Screen name="Auth" component={AuthNavigator} />
-        ) : (
-          // Main app flow with drawer + tabs
-          <RootStack.Screen name="Main" component={DrawerNavigator} />
-        )}
-      </RootStack.Navigator>
-    </NavigationContainer>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <NavigationContainer>
+        <RootStack.Navigator screenOptions={{ headerShown: false }}>
+          {!isAuthenticated ? (
+            <RootStack.Screen name="Auth" component={AuthNavigator} />
+          ) : (
+            <RootStack.Screen name="Main" component={DrawerNavigator} />
+          )}
+        </RootStack.Navigator>
+      </NavigationContainer>
+    </GestureHandlerRootView>
   );
 };
 
