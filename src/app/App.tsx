@@ -17,7 +17,7 @@ import { ErrorBoundary } from '../shared/components/ErrorBoundary';
 import { LoadingScreen } from '../shared/components/LoadingScreen';
 import { useAuthStore } from '../store/authStore';
 import { useTenantStore } from '../store/tenantStore';
-
+import { Text,View } from 'react-native';
 // Create React Query client
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -38,6 +38,13 @@ const AppContent = () => {
 
   return <AttendanceNavigation />;
 };
+// const AppContentTest = () => {
+//   return (
+//     <View>
+//       <Text>App Content</Text>
+//     </View>
+//   );
+// };
 
 const AppWithProviders: React.FC = () => {
   return (
@@ -46,6 +53,7 @@ const AppWithProviders: React.FC = () => {
         <AuthProvider>
           <TenantProvider>
             <WebSocketProvider>
+            {/* <AppContentTest /> */}
               <AppContent />
             </WebSocketProvider>
           </TenantProvider>
@@ -57,7 +65,11 @@ const AppWithProviders: React.FC = () => {
 
 export const App: React.FC = () => {
   return (
+   
     <ErrorBoundary>
+       {/* <View>
+      <Text>Test</Text>
+    </View> */}
       <AppWithProviders />
     </ErrorBoundary>
   );

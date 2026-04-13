@@ -1,0 +1,5 @@
+ignoredBuiltDependencies:
+  - '@sentry/cli'
+  - detox
+  - dtrace-provider
+  - postinstall-postinstall
